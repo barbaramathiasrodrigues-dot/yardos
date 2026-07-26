@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🐾 Yard OS — Quintal Disponível</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #062e24 0%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .glass-card {
+      background: rgba(6, 78, 59, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+  </style>
+</head>
+<body class="p-4 md:p-8 font-sans">
+
+  <div x-data="yardApp()" x-init="initFirebase()" class="max-w-md mx-auto space-y-5">
+
+    <!-- HEADER: YARD OS (RECURSO DE CONVIVÊNCIA DA CASA REGULADORA) -->
+    <header class="glass-card rounded-3xl p-6 shadow-xl text-center border border-emerald-800/40">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Casa OS • Seres Vivos & Quintal</span>
+        <span x-show="loading" class="text-xs text-emerald-300 bg-emerald-950/60 px-2.5 py-1 rounded-full animate-pulse border border-emerald-800">Sync...</span>
+      </div>
+      <h1 class="text-2xl font-black text-white flex items-center justify-center gap-2">
+        🐾 Yard OS
+      </h1>
+      <p class="text-xs text-emerald-200/80 mt-1 italic">Quintal Disponível para Convivência dos Cães</p>
+
+      <!-- BARRA DE DISPONIBILIDADE DO QUINTAL -->
+      <div class="mt-4 bg-emerald-950/80 p-4 rounded-2xl border border-emerald-800/50 space-y-2">
+        <div class="flex justify-between text-xs font-bold">
+          <span class="text-emerald-200/90">Disponibilidade do Espaço</span>
+          <span class="text-emerald-400 font-extrabold" x-text="statusDisponibilidade"></span>
+        </div>
+
+        <div class="w-full bg-slate-900 rounded-full h-3.5 overflow-hidden p-0.5 border border-emerald-800/40">
+          <div :class="barraCor" class="h-full rounded-full transition-all duration-500" :style="'width: ' + percentual + '%'"></div>
+        </div>
+
+        <!-- INDICADOR HUMOR DOS CÃES -->
+        <div class="flex justify-between items-center pt-2 text-xs border-t border-emerald-800/40">
+          <span class="text-slate-300">Humor dos Cães:</span>
+          <span class="font-bold text-amber-300" x-text="humorCaes"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- TELA 1: SELEÇÃO DE MODO (COMPLETO OU EXPRESS) -->
+    <template x-if="modo === 'inicio'">
+      <div class="space-y-4">
+        
+        <!-- ALERT DE CLIMA/RITMO -->
+        <div class="glass-card p-4 rounded-2xl border border-amber-500/30 text-xs flex items-center gap-3 bg-amber-950/20">
+          <span class="text-2xl">🌤️</span>
+          <div>
+            <div class="font-bold text-amber-300">Rastreamento de Cheiro & Clima</div>
+            <div class="text-slate-300 text-[11px]">Recuperar o quintal regularmente evita que a chuva multiplique o odor.</div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-3xl p-6 shadow-xl border border-emerald-500/40 space-y-4 text-center">
+          <h2 class="text-base font-bold text-white">Como você deseja recuperar o quintal hoje?</h2>
+
+          <div class="space-y-2.5 text-xs">
+            <!-- OPÇÃO 1: ROTA COMPLETA POR SETORES -->
+            <button @click="iniciarRota('completa')" class="w-full p-4 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-200 rounded-2xl font-bold text-left flex items-center gap-3 transition">
+              <span class="text-2xl">🌿</span>
+              <div>
+                <div class="text-sm text-white">Caminhada Completa (3 Setores)</div>
+                <div class="text-[10px] text-emerald-300/80 font-normal">Higiene ➔ Brinquedos ➔ Estação de Saída do Lixo.</div>
+              </div>
+            </button>
+
+            <!-- OPÇÃO 2: MODO EXPRESS (5 MIN) -->
+            <button @click="iniciarRota('express')" class="w-full p-4 bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-200 rounded-2xl font-bold text-left flex items-center gap-3 transition">
+              <span class="text-2xl">⚡</span>
+              <div>
+                <div class="text-sm text-white">Modo Express (5 Minutos)</div>
+                <div class="text-[10px] text-amber-300/80 font-normal">Apenas recolhimento de cocôs e troca rápida do lixo.</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </template>
+
+    <!-- TELA 2: ROTA GPS DE EXECUÇÃO -->
+    <template x-if="modo === 'execucao'">
+      <div class="glass-card rounded-3xl p-6 shadow-xl border border-emerald-500/40 space-y-4 animate-fade-in">
+        
+        <div class="flex justify-between items-center text-xs font-bold text-emerald-400 uppercase tracking-wider">
+          <span x-text="passosAtuais[passoIndex].setor"></span>
+          <span x-text="'Passo ' + (passoIndex + 1) + ' de ' + passosAtuais.length"></span>
+        </div>
+
+        <div class="bg-emerald-950/70 p-5 rounded-2xl border border-emerald-800/60 space-y-2">
+          <div class="flex items-center gap-3">
+            <span class="text-4xl" x-text="passosAtuais[passoIndex].icon"></span>
+            <div>
+              <h3 class="text-base font-bold text-white" x-text="passosAtuais[passoIndex].titulo"></h3>
+              <p class="text-xs text-emerald-200/80 mt-0.5" x-text="passosAtuais[passoIndex].desc"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- DICA DE OURO DO PASSO -->
+        <template x-if="passosAtuais[passoIndex].dica">
+          <div class="p-3 bg-slate-900/60 rounded-xl border border-slate-800 text-[11px] text-amber-300 italic">
+            💡 Dica: <span x-text="passosAtuais[passoIndex].dica"></span>
+          </div>
+        </template>
+
+        <button @click="avancarPasso()" class="w-full py-5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-lg rounded-2xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+          ✔ ETAPA CONCLUÍDA
+        </button>
+      </div>
+    </template>
+
+    <!-- TELA 3: QUINTAL DISPONÍVEL (CONCLUSÃO) -->
+    <template x-if="modo === 'concluido'">
+      <div class="glass-card rounded-3xl p-6 shadow-xl text-center space-y-5 border border-emerald-500/50 bg-emerald-950/30">
+        <span class="text-5xl block">🐶✨🌿</span>
+        <h2 class="text-xl font-black text-white">Quintal 100% Disponível!</h2>
+        <p class="text-xs text-emerald-200">O cheiro está sob controle, o chão livre e os cachorros prontos para aproveitar a convivência!</p>
+
+        <button @click="modo = 'inicio'" class="w-full py-3.5 bg-slate-800 hover:bg-slate-700 text-emerald-200 font-bold rounded-xl text-xs transition border border-emerald-900/40">
+          🔄 Voltar para o Painel Inicial
+        </button>
+      </div>
+    </template>
+
+  </div>
+
+  <!-- FIREBASE MODULE (PROJETO BENJAMIN-EXPRESS-OS) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBoCzavo5Poj1kjKZbJ9rUwkLQyyjpMgmI",
+      authDomain: "benjamin-express-os.firebaseapp.com",
+      projectId: "benjamin-express-os",
+      storageBucket: "benjamin-express-os.firebasestorage.app",
+      messagingSenderId: "318003877871",
+      appId: "1:318003877871:web:54f4390f54c7710c5cc81a",
+      measurementId: "G-41JWT5ZN72"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    window.db = db;
+    window.doc = doc;
+    window.setDoc = setDoc;
+    window.onSnapshot = onSnapshot;
+  </script>
+
+  <!-- LÓGICA DO APP (AlpineJS) -->
+  <script>
+    function yardApp() {
+      return {
+        loading: true,
+        modo: 'inicio', // 'inicio', 'execucao', 'concluido'
+        nivelDisponibilidade: 'alta', // 'alta', 'media', 'baixa'
+        passoIndex: 0,
+        passosAtuais: [],
+
+        passosCompletos: [
+          // SETOR 1: HIGIENE
+          { setor: '💩 Setor 1: Higiene', titulo: 'Pegar 2 Sacos de Lixo', icon: '🛍️', desc: 'Preparo dos sacos para a coleta de resíduos.', dica: 'Deixar os sacos prontos na mão evita idas e vindas.' },
+          { setor: '💩 Setor 1: Higiene', titulo: 'Usar Saco como Luva', icon: '🧤', desc: 'Usar o primeiro saco para recolher os cocôs aparentes do chão.', dica: 'Vire o saco para dentro após capturar.' },
+          { setor: '💩 Setor 1: Higiene', titulo: 'Descartar no Saco Secundário', icon: '🗑️', desc: 'Colocar o saco preenchido dentro do segundo saco para selar o odor.', dica: '' },
+          
+          // SETOR 2: ORGANIZAÇÃO
+          { setor: '🎾 Setor 2: Organização', titulo: 'Guardar Brinquedos na Caixa', icon: '🎾', desc: 'Recolher bolinhas, cordas e brinquedos dos cães.', dica: '' },
+          { setor: '🎾 Setor 2: Organização', titulo: 'Recolher Sapatos e Objetos', icon: '👟', desc: 'Resgatar chinelos ou itens do balcão/mesa que foram parar no quintal.', dica: '' },
+
+          // SETOR 3: SAÍDA
+          { setor: '🗑️ Setor 3: Estação de Saída', titulo: 'Reunir Sacos no "Saco Mãe"', icon: '📦', desc: 'Colocar todos os saquinhos pequenos dentro de um saco maior.', dica: '' },
+          { setor: '🗑️ Setor 3: Estação de Saída', titulo: 'Fechar e Descer o Lixo', icon: '🚪', desc: 'Amarrar bem o saco maior e colocar no ponto de descarte da casa.', dica: 'Missão do quintal concluída!' }
+        ],
+
+        passosExpress: [
+          { setor: '⚡ Higiene Express', titulo: 'Pegar 2 Sacos de Lixo', icon: '🛍️', desc: 'Preparo rápido dos sacos.' },
+          { setor: '⚡ Higiene Express', titulo: 'Recolher Cocôs Aparentes', icon: '🧤', desc: 'Limpeza direcionada apenas ao que está visível.' },
+          { setor: '⚡ Higiene Express', titulo: 'Fechar no Saco Maior e Descartar', icon: '🚮', desc: 'Selar o lixo e retirar do ambiente.' }
+        ],
+
+        get percentual() {
+          if (this.nivelDisponibilidade === 'alta') return 100;
+          if (this.nivelDisponibilidade === 'media') return 55;
+          return 20;
+        },
+
+        get statusDisponibilidade() {
+          if (this.nivelDisponibilidade === 'alta') return '🟢 Totalmente Funcional';
+          if (this.nivelDisponibilidade === 'media') return '🟡 Perderá Funcionalidade';
+          return '🔴 Difícil de Usar';
+        },
+
+        get humorCaes() {
+          if (this.nivelDisponibilidade === 'alta') return '🐶✨ Felizes & Brincando';
+          if (this.nivelDisponibilidade === 'media') return '🐶 Curiosos & Aguardando';
+          return '🐶 Pedindo Espaço Livre';
+        },
+
+        get barraCor() {
+          if (this.nivelDisponibilidade === 'alta') return 'bg-emerald-400';
+          if (this.nivelDisponibilidade === 'media') return 'bg-amber-400';
+          return 'bg-rose-500';
+        },
+
+        async initFirebase() {
+          const checkDb = setInterval(() => {
+            if (window.db) {
+              clearInterval(checkDb);
+              const docRef = window.doc(window.db, "modo_casa", "yard_os");
+              window.onSnapshot(docRef, (docSnap) => {
+                if (docSnap.exists()) {
+                  const data = docSnap.data();
+                  this.modo = data.modo ?? 'inicio';
+                  this.nivelDisponibilidade = data.nivelDisponibilidade ?? 'alta';
+                  this.passoIndex = data.passoIndex ?? 0;
+                }
+                this.loading = false;
+              });
+            }
+          }, 100);
+        },
+
+        async saveState() {
+          if (!window.db) return;
+          const payload = {
+            modo: this.modo,
+            nivelDisponibilidade: this.nivelDisponibilidade,
+            passoIndex: this.passoIndex,
+            updatedAt: new Date().toISOString()
+          };
+          const docRef = window.doc(window.db, "modo_casa", "yard_os");
+          await window.setDoc(docRef, payload, { merge: true });
+        },
+
+        iniciarRota(tipo) {
+          this.passosAtuais = tipo === 'completa' ? this.passosCompletos : this.passosExpress;
+          this.passoIndex = 0;
+          this.modo = 'execucao';
+          this.saveState();
+        },
+
+        avancarPasso() {
+          if (this.passoIndex < this.passosAtuais.length - 1) {
+            this.passoIndex++;
+          } else {
+            this.nivelDisponibilidade = 'alta';
+            this.modo = 'concluido';
+            this.passoIndex = 0;
+          }
+          this.saveState();
+        }
+      }
+    }
+  </script>
+</body>
+</html>
